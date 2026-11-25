@@ -1,0 +1,23 @@
+.pos-page {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #fafafa;
+  overflow: hidden;
+}
+
+.pos-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 960px) {
+  .pos-body {
+    flex-direction: column;
+    overflow: auto;
+  }
+}
