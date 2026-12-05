@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { formatEuro } from '../data/products'
+import { EXAMPLE_CUSTOMERS } from '../data/examples'
 import { useCart } from '../context/CartContext'
 import { PaymentModal } from './PaymentModal'
 import './OrderSidebar.css'
@@ -14,11 +15,24 @@ export function OrderSidebar() {
     subtotal,
     removeItem,
     updateQty,
+    usesLiveApi,
+    toCheckoutBody,
   } = useCart()
   const [showPayment, setShowPayment] = useState(false)
   const [customerQuery, setCustomerQuery] = useState('')
   const [customer, setCustomer] = useState<string | null>(null)
   const [walkIn, setWalkIn] = useState(false)
+
+  const customerMatches = useMemo(() => {
+    const q = customerQuery.trim().toLowerCase()
+    if (!q) return EXAMPLE_CUSTOMERS
+    return EXAMPLE_CUSTOMERS.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.email.toLowerCase().includes(q) ||
+        c.phone.includes(q),
+    )
+  }, [customerQuery])
 
   function handlePaymentSuccess() {
     setShowPayment(false)
@@ -28,7 +42,14 @@ export function OrderSidebar() {
   function handleCustomerSearch() {
     const name = customerQuery.trim()
     if (!name) return
+    const match = customerMatches[0]
+    setCustomer(match?.name ?? name)
+    setWalkIn(false)
+  }
+
+  function selectCustomer(name: string) {
     setCustomer(name)
+    setCustomerQuery(name)
     setWalkIn(false)
   }
 
@@ -75,6 +96,18 @@ export function OrderSidebar() {
               Walk-in
             </button>
           </div>
+          {customerQuery && customerMatches.length > 0 && !walkIn ? (
+            <ul className="customer-suggest">
+              {customerMatches.map((c) => (
+                <li key={c.id}>
+                  <button type="button" onClick={() => selectCustomer(c.name)}>
+                    <strong>{c.name}</strong>
+                    <span>{c.email}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {customer && (
             <div className="customer-banner">Customer: {customer}</div>
           )}
@@ -217,6 +250,9 @@ export function OrderSidebar() {
       {showPayment && (
         <PaymentModal
           subtotal={subtotal}
+          customerName={customer || 'Walk-in'}
+          checkoutBody={toCheckoutBody()}
+          useApi={usesLiveApi}
           onClose={() => setShowPayment(false)}
           onSuccess={handlePaymentSuccess}
         />

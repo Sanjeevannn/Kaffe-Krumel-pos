@@ -8,6 +8,19 @@
   overflow: hidden;
 }
 
+.catalog-note,
+.catalog-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.catalog-empty {
+  grid-column: 1 / -1;
+  padding: 24px 8px;
+  text-align: center;
+}
+
 .product-filters {
   display: flex;
   align-items: center;

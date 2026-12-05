@@ -11,6 +11,12 @@
   background: #f5f6f7;
 }
 
+.orders-note {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
 .orders-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

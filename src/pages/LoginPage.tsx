@@ -1,18 +1,41 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { Logo } from '../components/Logo'
+import { useAuth } from '../context/AuthContext'
+import { ApiError } from '../services/http'
 import './LoginPage.css'
 
 export function LoginPage() {
   const navigate = useNavigate()
+  const { login, session, ready } = useAuth()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
-  function handleSubmit(e: FormEvent) {
+  if (ready && session) {
+    return <Navigate to="/pos" replace />
+  }
+
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    // Auth will be wired later — proceed to POS for now
-    navigate('/pos')
+    setError(null)
+
+    if (!username.trim() || !password.trim()) {
+      setError('Please enter email and password.')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      await login(username, password)
+      navigate('/pos')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not sign in.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -23,10 +46,10 @@ export function LoginPage() {
         <h1 className="login-title">POS Login</h1>
 
         <label className="login-field">
-          <span>Username</span>
+          <span>Email</span>
           <input
             type="text"
-            placeholder="example"
+            placeholder="admin@kaffe.com"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             autoComplete="username"
@@ -54,8 +77,10 @@ export function LoginPage() {
           </div>
         </label>
 
-        <button type="submit" className="login-btn">
-          Login
+        {error ? <p className="login-error">{error}</p> : null}
+
+        <button type="submit" className="login-btn" disabled={submitting}>
+          {submitting ? 'Signing in…' : 'Login'}
         </button>
       </form>
     </div>

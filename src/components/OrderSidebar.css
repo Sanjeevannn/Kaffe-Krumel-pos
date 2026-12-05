@@ -91,6 +91,36 @@
   border-radius: 10px;
 }
 
+.customer-suggest {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.customer-suggest button {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px;
+  background: transparent;
+  text-align: left;
+}
+
+.customer-suggest button:hover {
+  background: var(--mint-soft);
+}
+
+.customer-suggest span {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
 .order-list-head {
   display: flex;
   align-items: center;

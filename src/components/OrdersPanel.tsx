@@ -1,24 +1,77 @@
-import { useMemo, useState } from 'react'
-import { ORDERS, ORDER_STATS, type OrderType } from '../data/orders'
+import { useEffect, useMemo, useState } from 'react'
+import { EXAMPLE_ORDERS, EXAMPLE_ORDER_STATS } from '../data/examples'
+import type { OrderRecord, OrderType } from '../data/orders'
+import { useAuth } from '../context/AuthContext'
+import { fetchPosOrders } from '../services/orders'
 import './OrdersPanel.css'
 
 const PAGE_SIZE = 10
 
 export function OrdersPanel() {
+  const { user } = useAuth()
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<'All' | OrderType>('All')
   const [page, setPage] = useState(1)
+  const [orders, setOrders] = useState<OrderRecord[]>(EXAMPLE_ORDERS)
+  const [fromApi, setFromApi] = useState(false)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      setLoading(true)
+      try {
+        const rows = await fetchPosOrders(user, search)
+        if (cancelled) return
+        if (rows.length) {
+          setFromApi(true)
+          setOrders(
+            rows.map((row) => ({
+              id: row.id,
+              itemCount: row.itemCount,
+              amount: row.amount,
+              type: row.orderType === 'Combo Offer' ? 'Combo Offer' : 'Normal',
+              customerName: row.customerName,
+            })),
+          )
+        } else {
+          setFromApi(false)
+          setOrders(EXAMPLE_ORDERS)
+        }
+      } catch {
+        if (!cancelled) {
+          setFromApi(false)
+          setOrders(EXAMPLE_ORDERS)
+        }
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    void load()
+    return () => {
+      cancelled = true
+    }
+  }, [user, search])
 
   const filtered = useMemo(() => {
-    return ORDERS.filter((o) => {
+    return orders.filter((o) => {
       const matchStatus = status === 'All' || o.type === status
       const matchSearch =
         !search ||
         o.id.toLowerCase().includes(search.toLowerCase()) ||
-        o.type.toLowerCase().includes(search.toLowerCase())
+        o.type.toLowerCase().includes(search.toLowerCase()) ||
+        (o.customerName?.toLowerCase().includes(search.toLowerCase()) ?? false)
       return matchStatus && matchSearch
     })
-  }, [search, status])
+  }, [orders, search, status])
+
+  const stats = fromApi
+    ? {
+        totalOrders: orders.length,
+        completedOrders: orders.length,
+        productSold: orders.reduce((sum, order) => sum + order.itemCount, 0),
+      }
+    : EXAMPLE_ORDER_STATS
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
@@ -33,7 +86,7 @@ export function OrdersPanel() {
             <CartStatIcon />
           </div>
           <div>
-            <strong>{ORDER_STATS.totalOrders}</strong>
+            <strong>{stats.totalOrders}</strong>
             <span>Total orders</span>
           </div>
         </article>
@@ -42,7 +95,7 @@ export function OrdersPanel() {
             <CheckStatIcon />
           </div>
           <div>
-            <strong>{ORDER_STATS.completedOrders}</strong>
+            <strong>{stats.completedOrders}</strong>
             <span>Completed Orders</span>
           </div>
         </article>
@@ -52,7 +105,7 @@ export function OrdersPanel() {
           </div>
           <div>
             <strong>
-              {ORDER_STATS.productSold.toLocaleString('de-DE')}
+              {stats.productSold.toLocaleString('de-DE')}
             </strong>
             <span>Product Sold</span>
           </div>
@@ -88,6 +141,11 @@ export function OrdersPanel() {
             </select>
           </label>
         </div>
+
+        {loading ? <p className="orders-note">Loading orders…</p> : null}
+        {!fromApi && !loading ? (
+          <p className="orders-note">Showing example orders until live POS sales exist.</p>
+        ) : null}
 
         <div className="orders-table">
           <div className="orders-thead">
@@ -128,7 +186,7 @@ export function OrdersPanel() {
 
         <div className="orders-pagination">
           <span>
-            Showing {String(start + 1).padStart(2, '0')}-
+            Showing {String(filtered.length ? start + 1 : 0).padStart(2, '0')}-
             {String(Math.min(start + PAGE_SIZE, filtered.length)).padStart(
               2,
               '0',

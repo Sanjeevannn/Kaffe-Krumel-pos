@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CartProvider } from '../context/CartContext'
+import { CatalogProvider } from '../context/CatalogContext'
 import { PosHeader } from '../components/PosHeader'
 import { ProductGrid } from '../components/ProductGrid'
 import { OrderSidebar } from '../components/OrderSidebar'
@@ -10,20 +11,22 @@ export function PosPage() {
   const [activeTab, setActiveTab] = useState<'pos' | 'order'>('pos')
 
   return (
-    <CartProvider>
-      <div className="pos-page">
-        <PosHeader activeTab={activeTab} onTabChange={setActiveTab} />
-        <div className="pos-body">
-          {activeTab === 'pos' ? (
-            <>
-              <ProductGrid />
-              <OrderSidebar />
-            </>
-          ) : (
-            <OrdersPanel />
-          )}
+    <CatalogProvider>
+      <CartProvider>
+        <div className="pos-page">
+          <PosHeader activeTab={activeTab} onTabChange={setActiveTab} />
+          <div className="pos-body">
+            {activeTab === 'pos' ? (
+              <>
+                <ProductGrid />
+                <OrderSidebar />
+              </>
+            ) : (
+              <OrdersPanel />
+            )}
+          </div>
         </div>
-      </div>
-    </CartProvider>
+      </CartProvider>
+    </CatalogProvider>
   )
 }

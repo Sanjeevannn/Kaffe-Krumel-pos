@@ -26,6 +26,13 @@
   margin-bottom: 22px;
 }
 
+.pay-error {
+  margin: 0 0 12px;
+  color: var(--danger-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
 .pay-header h2 {
   font-size: 1.35rem;
   font-weight: 700;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Logo } from './Logo'
+import { useAuth } from '../context/AuthContext'
 import './PosHeader.css'
 
 type PosHeaderProps = {
@@ -10,7 +11,9 @@ type PosHeaderProps = {
 
 export function PosHeader({ activeTab, onTabChange }: PosHeaderProps) {
   const navigate = useNavigate()
+  const { user, logout } = useAuth()
   const [now, setNow] = useState(new Date())
+  const roleLabel = user?.staffRole || (user?.role === 'superadmin' ? 'Superadmin' : 'Cashier')
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 30_000)
@@ -63,11 +66,14 @@ export function PosHeader({ activeTab, onTabChange }: PosHeaderProps) {
         </div>
         <div className="status-pill mint role-pill">
           <UserIcon />
-          <span className="role-label">Cashier</span>
+          <span className="role-label">{roleLabel}</span>
         </div>
         <button
           className="status-pill logout"
-          onClick={() => navigate('/')}
+          onClick={async () => {
+            await logout()
+            navigate('/')
+          }}
         >
           <LogoutIcon />
           <span className="logout-label">Log out</span>

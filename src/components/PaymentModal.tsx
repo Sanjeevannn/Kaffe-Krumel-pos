@@ -1,26 +1,42 @@
 import { useEffect, useState } from 'react'
 import { formatEuro } from '../data/products'
+import { useAuth } from '../context/AuthContext'
+import { ApiError } from '../services/http'
+import {
+  createCardOrder,
+  createCashOrder,
+  type CartCheckoutBody,
+} from '../services/orders'
 import './PaymentModal.css'
 
 type PaymentMethod = 'card' | 'cash' | null
 
 type PaymentModalProps = {
   subtotal: number
+  customerName: string
+  checkoutBody: CartCheckoutBody
+  useApi: boolean
   onClose: () => void
-  onSuccess: () => void
+  onSuccess: (orderId?: string) => void
 }
 
 export function PaymentModal({
   subtotal,
+  customerName,
+  checkoutBody,
+  useApi,
   onClose,
   onSuccess,
 }: PaymentModalProps) {
+  const { user } = useAuth()
   const [method, setMethod] = useState<PaymentMethod>(null)
   const [paidAmount, setPaidAmount] = useState('')
   const [balanceChecked, setBalanceChecked] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [cardProcessing, setCardProcessing] = useState(false)
   const [cardProgress, setCardProgress] = useState(0)
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const paid = parseFloat(paidAmount.replace(',', '.')) || 0
   const balance = Math.max(0, paid - subtotal)
@@ -34,13 +50,10 @@ export function PaymentModal({
       setCardProgress(p)
       if (p >= 100) {
         clearInterval(id)
-        setTimeout(() => {
-          onSuccess()
-        }, 400)
       }
     }, 50)
     return () => clearInterval(id)
-  }, [cardProcessing, onSuccess])
+  }, [cardProcessing])
 
   function selectMethod(next: PaymentMethod) {
     setMethod(next)
@@ -48,10 +61,51 @@ export function PaymentModal({
     setShowConfirm(false)
     setCardProcessing(false)
     setCardProgress(0)
+    setError(null)
     if (next === 'cash') {
       setPaidAmount(subtotal.toFixed(2))
     } else {
       setPaidAmount('')
+    }
+  }
+
+  async function completeCash() {
+    setSubmitting(true)
+    setError(null)
+    try {
+      if (useApi) {
+        const order = await createCashOrder(user, {
+          ...checkoutBody,
+          customerName,
+          amountTendered: paid,
+        })
+        onSuccess(order.id)
+        return
+      }
+      onSuccess()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Cash payment failed.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function completeCard() {
+    setError(null)
+    setCardProcessing(true)
+    try {
+      let orderId: string | undefined
+      if (useApi) {
+        const result = await createCardOrder(user, {
+          ...checkoutBody,
+          customerName,
+        })
+        orderId = result.orderId
+      }
+      window.setTimeout(() => onSuccess(orderId), 2600)
+    } catch (err) {
+      setCardProcessing(false)
+      setError(err instanceof ApiError ? err.message : 'Card payment failed.')
     }
   }
 
@@ -61,7 +115,7 @@ export function PaymentModal({
 
   function handleConfirmClick() {
     if (method === 'card') {
-      setCardProcessing(true)
+      void completeCard()
       return
     }
     setShowConfirm(true)
@@ -69,7 +123,7 @@ export function PaymentModal({
 
   function handleYes() {
     setShowConfirm(false)
-    onSuccess()
+    void completeCash()
   }
 
   const showCashDetails = method === 'cash'
@@ -77,7 +131,9 @@ export function PaymentModal({
   const primaryActionLabel =
     method === 'cash'
       ? balanceChecked
-        ? 'Confirm payment'
+        ? submitting
+          ? 'Processing…'
+          : 'Confirm payment'
         : 'Check Balance'
       : null
 
@@ -122,6 +178,8 @@ export function PaymentModal({
           </div>
         )}
 
+        {error ? <p className="pay-error">{error}</p> : null}
+
         {showCashDetails && (
           <div className="pay-details">
             <div className="pay-row primary">
@@ -160,6 +218,7 @@ export function PaymentModal({
                   balanceChecked ? handleConfirmClick : handleCheckBalance
                 }
                 disabled={
+                  submitting ||
                   !paidAmount ||
                   (balanceChecked && paid < subtotal)
                 }

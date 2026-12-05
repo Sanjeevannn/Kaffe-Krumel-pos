@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
+  CATEGORY_ICONS,
   MAIN_CATEGORIES,
   OFFER_FILTERS,
-  PRODUCTS,
-  SUB_CATEGORIES,
   formatEuro,
   type Product,
 } from '../data/products'
 import { useCart } from '../context/CartContext'
+import { useCatalog } from '../context/CatalogContext'
 import { DrinkCustomizeModal } from './DrinkCustomizeModal'
 import './ProductGrid.css'
 
@@ -15,17 +15,49 @@ const PAGE_SIZE = 10
 
 export function ProductGrid() {
   const { addItem } = useCart()
+  const { products, offers, categories, loading, error, fromApi } = useCatalog()
   const [mainCategory, setMainCategory] = useState<string>('Food')
-  const [subCategory, setSubCategory] = useState('hot-drinks')
+  const [subCategory, setSubCategory] = useState('')
   const [offerFilter, setOfferFilter] = useState('combo-offer')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [customizeProduct, setCustomizeProduct] = useState<Product | null>(null)
 
   const isOffer = mainCategory === 'Offer'
+  const catalog = isOffer ? offers : products
+
+  const visibleSubs = useMemo(() => {
+    const kind = mainCategory === 'Drinks' ? 'Drinks' : 'Food'
+    const fromApiCats = categories.filter((c) => c.kind === kind)
+    if (fromApiCats.length) {
+      return fromApiCats.map((c) => ({
+        id: c.id,
+        label: c.label,
+        icon: CATEGORY_ICONS[c.id] || c.icon,
+      }))
+    }
+    const unique = new Map<string, { id: string; label: string; icon: string }>()
+    for (const product of products.filter((p) => p.category === kind)) {
+      if (!unique.has(product.subcategory)) {
+        unique.set(product.subcategory, {
+          id: product.subcategory,
+          label: product.subcategory.replace(/-/g, ' '),
+          icon: CATEGORY_ICONS[product.subcategory] || (kind === 'Drinks' ? '☕' : '🍰'),
+        })
+      }
+    }
+    return [...unique.values()]
+  }, [categories, products, mainCategory])
+
+  useEffect(() => {
+    if (!isOffer && visibleSubs.length && !visibleSubs.some((s) => s.id === subCategory)) {
+      setSubCategory(visibleSubs[0].id)
+      setPage(1)
+    }
+  }, [isOffer, visibleSubs, subCategory])
 
   const filtered = useMemo(() => {
-    return PRODUCTS.filter((p) => {
+    return catalog.filter((p) => {
       const matchMain = p.category === mainCategory
       const matchSub = isOffer
         ? p.subcategory === offerFilter
@@ -36,7 +68,7 @@ export function ProductGrid() {
         (p.description?.toLowerCase().includes(search.toLowerCase()) ?? false)
       return matchMain && matchSub && matchSearch
     })
-  }, [mainCategory, subCategory, offerFilter, search, isOffer])
+  }, [catalog, mainCategory, subCategory, offerFilter, search, isOffer])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
@@ -82,6 +114,11 @@ export function ProductGrid() {
         </div>
       </div>
 
+      {error && !fromApi ? (
+        <p className="catalog-note">Showing example menu. {error}</p>
+      ) : null}
+      {loading ? <p className="catalog-note">Loading menu…</p> : null}
+
       {isOffer ? (
         <div className="offer-filters">
           {OFFER_FILTERS.map((f) => (
@@ -99,7 +136,7 @@ export function ProductGrid() {
         </div>
       ) : (
         <div className="sub-cats">
-          {SUB_CATEGORIES.map((sub) => (
+          {visibleSubs.map((sub) => (
             <button
               key={sub.id}
               className={`sub-cat ${subCategory === sub.id ? 'active' : ''}`}
@@ -116,6 +153,9 @@ export function ProductGrid() {
       )}
 
       <div className={`product-grid ${isOffer ? 'offer-grid' : ''}`}>
+        {pageItems.length === 0 && !loading ? (
+          <p className="catalog-empty">No items in this section yet.</p>
+        ) : null}
         {pageItems.map((product) =>
           isOffer ? (
             <OfferCard
@@ -135,7 +175,7 @@ export function ProductGrid() {
 
       <div className="product-pagination">
         <span className="showing">
-          Showing {String(start + 1).padStart(2, '0')}-
+          Showing {String(filtered.length ? start + 1 : 0).padStart(2, '0')}-
           {String(Math.min(start + PAGE_SIZE, filtered.length)).padStart(2, '0')} of{' '}
           {String(filtered.length).padStart(2, '0')} Product
         </span>
@@ -172,8 +212,8 @@ export function ProductGrid() {
         <DrinkCustomizeModal
           product={customizeProduct}
           onClose={() => setCustomizeProduct(null)}
-          onAddToCart={({ product, size, qty, unitPrice, customizations }) => {
-            addItem({ product, size, qty, unitPrice, customizations })
+          onAddToCart={({ product, size, sizeId, qty, unitPrice, customizations }) => {
+            addItem({ product, size, sizeId, qty, unitPrice, customizations })
             setCustomizeProduct(null)
           }}
         />

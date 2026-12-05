@@ -20,6 +20,7 @@ type DrinkCustomizeModalProps = {
   onAddToCart: (payload: {
     product: Product
     size: DrinkSize
+    sizeId?: string
     qty: number
     unitPrice: number
     customizations: { label: string; price: number }[]
@@ -63,12 +64,15 @@ export function DrinkCustomizeModal({
 
   function handleAdd() {
     const customizations = buildCustomizations(state)
-    // Cart line uses size sale price; paid extras listed under Customized
+    const matchedSize = product.sizes?.find(
+      (item) => item.sizeName.toLowerCase() === state.size.toLowerCase(),
+    )
     onAddToCart({
       product,
       size: state.size,
+      sizeId: matchedSize?.id,
       qty: state.qty,
-      unitPrice: SIZE_PRICES[state.size].sale,
+      unitPrice: matchedSize?.price || SIZE_PRICES[state.size].sale,
       customizations,
     })
   }
